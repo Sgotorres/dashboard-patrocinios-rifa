@@ -1,7 +1,12 @@
 import React, { useState } from 'react';
 import { Sparkles, Upload, X, Globe, AtSign, ClipboardPaste, ExternalLink, CheckCircle } from 'lucide-react';
 import { LogoAvatar } from '../common/LogoAvatar';
-import { cleanSocialHandle, isDirectImageUrl, resolveEnrichedLogo, type EnrichmentResult } from '../../../core/utils/logoResolver';
+import {
+  cleanSocialHandle,
+  isDirectImageUrl,
+  resolveEnrichedLogo,
+  type EnrichmentResult,
+} from '../../../core/utils/logoResolver';
 
 interface Props {
   businessName: string;
@@ -37,14 +42,14 @@ export const LogoFetcherInput: React.FC<Props> = ({
       }
 
       if (result.source === 'instagram-avatar' || result.source === 'microlink') {
-        setStatusMessage(`Cuenta verificada: @${parsedSocial.handle}. Redirige directamente a su perfil oficial.`);
+        setStatusMessage(`Cuenta verificada: @${parsedSocial.handle}.`);
       } else if (result.source === 'brandfetch') {
-        setStatusMessage(`Logotipo oficial obtenido por Brandfetch API (${result.brandName || 'Marca'})`);
+        setStatusMessage(`Logotipo detectado (${result.brandName || 'Marca'}).`);
       } else {
-        setStatusMessage('Logotipo web detectado exitosamente');
+        setStatusMessage('Logotipo web detectado.');
       }
     } catch {
-      setStatusMessage('No se pudo autodetectar. Pega la imagen directamente con Ctrl+V.');
+      setStatusMessage('No se pudo autodetectar. Pega o sube el archivo del logo.');
     } finally {
       setFetching(false);
     }
@@ -97,7 +102,7 @@ export const LogoFetcherInput: React.FC<Props> = ({
           } else {
             const { fullUrl } = cleanSocialHandle(text.trim());
             onSocialChange(fullUrl || text.trim());
-            setStatusMessage('Enlace de Instagram detectado. Pulsa "Auto-cargar con API".');
+            setStatusMessage('Enlace detectado. Pulsa "Auto-cargar".');
           }
         }
       }
@@ -107,16 +112,20 @@ export const LogoFetcherInput: React.FC<Props> = ({
   };
 
   return (
-    <div className="space-y-3 p-3.5 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-800">
+    <div className="space-y-3 p-3.5 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-[#E2E8F0] dark:border-slate-800">
       <div className="flex items-center justify-between">
         <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-          <Sparkles className="w-3.5 h-3.5 text-indigo-500" />
-          <span>Vincular Cuenta de Instagram o Red Social</span>
+          <Sparkles className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
+          <span>Logo y Red Social del Patrocinador</span>
         </label>
         {logoUrl && (
           <button
             type="button"
-            onClick={() => { onLogoChange(''); setStatusMessage(null); setEnrichment(null); }}
+            onClick={() => {
+              onLogoChange('');
+              setStatusMessage(null);
+              setEnrichment(null);
+            }}
             className="text-[11px] text-rose-500 hover:text-rose-600 flex items-center gap-0.5 cursor-pointer font-medium"
           >
             <X className="w-3 h-3" /> Quitar
@@ -136,7 +145,7 @@ export const LogoFetcherInput: React.FC<Props> = ({
           <div className="relative">
             <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400">
               {parsedSocial.isInstagram ? (
-                <AtSign className="w-3.5 h-3.5 text-pink-500" />
+                <AtSign className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
               ) : (
                 <Globe className="w-3.5 h-3.5 text-slate-400" />
               )}
@@ -149,8 +158,8 @@ export const LogoFetcherInput: React.FC<Props> = ({
                 const cleaned = cleanSocialHandle(val);
                 onSocialChange(cleaned.fullUrl || val);
               }}
-              placeholder="Pega el link de Instagram (ej: instagram.com/usuario_del_local)"
-              className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg pl-8 pr-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-indigo-500 font-medium"
+              placeholder="Link de Instagram o sitio web (ej: instagram.com/comercio)"
+              className="w-full bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700 rounded-lg pl-8 pr-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-emerald-700 font-medium"
             />
           </div>
 
@@ -159,24 +168,22 @@ export const LogoFetcherInput: React.FC<Props> = ({
               type="button"
               onClick={handleEnrichLogo}
               disabled={fetching || (!socialUrl && !businessName)}
-              className="flex items-center gap-1.5 py-1.5 px-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-bold cursor-pointer disabled:opacity-40 transition-colors shadow-xs"
-              title="Detectar cuenta y cargar logo correspondiente"
+              className="flex items-center gap-1.5 py-1.5 px-3 bg-slate-800 hover:bg-slate-700 text-white rounded-lg text-xs font-bold cursor-pointer disabled:opacity-40 transition-colors shadow-xs"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>{fetching ? 'Detectando...' : 'Auto-cargar con API'}</span>
+              <span>{fetching ? 'Detectando...' : 'Auto-cargar'}</span>
             </button>
 
             <button
               type="button"
               onClick={handlePasteFromClipboard}
-              className="flex items-center gap-1 py-1.5 px-2 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer shadow-xs transition-colors"
-              title="Pegar imagen o enlace del portapapeles"
+              className="flex items-center gap-1 py-1.5 px-2 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer shadow-xs transition-colors"
             >
-              <ClipboardPaste className="w-3 h-3 text-indigo-500" />
-              <span>Pegar (Ctrl+V)</span>
+              <ClipboardPaste className="w-3 h-3 text-slate-500" />
+              <span>Pegar</span>
             </button>
 
-            <label className="flex items-center gap-1 py-1.5 px-2 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer shadow-xs transition-colors">
+            <label className="flex items-center gap-1 py-1.5 px-2 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer shadow-xs transition-colors">
               <Upload className="w-3 h-3 text-slate-400" />
               <span>Subir</span>
               <input type="file" accept="image/*" onChange={handleFileUpload} className="hidden" />
@@ -187,10 +194,9 @@ export const LogoFetcherInput: React.FC<Props> = ({
                 href={parsedSocial.fullUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center gap-1 py-1.5 px-2.5 text-[11px] font-bold text-pink-600 dark:text-pink-400 hover:bg-pink-50 dark:hover:bg-pink-950/40 rounded-lg border border-pink-200 dark:border-pink-900/60 transition-colors"
-                title={`Abrir perfil directo de @${parsedSocial.handle}`}
+                className="flex items-center gap-1 py-1.5 px-2.5 text-[11px] font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg border border-[#E2E8F0] dark:border-slate-700 transition-colors"
               >
-                <span>Abrir @{parsedSocial.handle}</span>
+                <span>@{parsedSocial.handle}</span>
                 <ExternalLink className="w-3 h-3" />
               </a>
             )}
@@ -199,17 +205,10 @@ export const LogoFetcherInput: React.FC<Props> = ({
       </div>
 
       {statusMessage && (
-        <p className="text-[11px] text-indigo-600 dark:text-indigo-400 font-semibold flex items-center gap-1">
-          <CheckCircle className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+        <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold flex items-center gap-1">
+          <CheckCircle className="w-3.5 h-3.5 shrink-0" />
           <span>{statusMessage}</span>
         </p>
-      )}
-
-      {parsedSocial.isInstagram && parsedSocial.handle && (
-        <div className="p-2 bg-pink-50 dark:bg-pink-950/30 border border-pink-200 dark:border-pink-900/40 rounded-lg text-[11px] text-pink-700 dark:text-pink-300 flex items-center justify-between">
-          <span>Cuenta oficial vinculada: <strong>@{parsedSocial.handle}</strong></span>
-          <span className="text-[10px] text-pink-600 dark:text-pink-400">Redirige a este perfil exacto</span>
-        </div>
       )}
     </div>
   );

@@ -25,20 +25,21 @@ export const LogoAvatar: React.FC<Props> = ({
     xl: 'w-20 h-20 text-xl rounded-2xl',
   }[size];
 
-  const initials = name
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase())
-    .join('') || 'CO';
+  const initials =
+    name
+      .split(' ')
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0]?.toUpperCase())
+      .join('') || 'CO';
 
   const getSocialBadge = () => {
     if (!socialUrl) return null;
     const lower = socialUrl.toLowerCase();
     if (lower.includes('instagram') || lower.startsWith('@')) {
-      return <AtSign className="w-2.5 h-2.5 text-pink-500" />;
+      return <AtSign className="w-2.5 h-2.5 text-slate-600 dark:text-slate-300" />;
     }
-    return <Globe className="w-2.5 h-2.5 text-emerald-500" />;
+    return <Globe className="w-2.5 h-2.5 text-emerald-700" />;
   };
 
   const hasValidLogo = logoUrl && !imgError && logoUrl.trim() !== '';
@@ -46,10 +47,10 @@ export const LogoAvatar: React.FC<Props> = ({
   return (
     <div className="relative inline-block shrink-0">
       <div
-        className={`${sizeClasses} overflow-hidden font-bold flex items-center justify-center select-none shadow-sm transition-transform duration-200 ${
+        className={`${sizeClasses} overflow-hidden font-bold flex items-center justify-center select-none shadow-xs transition-transform duration-200 ${
           hasValidLogo
             ? 'bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700'
-            : 'bg-gradient-to-tr from-indigo-600 to-violet-500 text-white shadow-indigo-500/20'
+            : 'bg-slate-800 dark:bg-emerald-800 text-white'
         } ${className}`}
       >
         {hasValidLogo ? (
@@ -71,7 +72,7 @@ export const LogoAvatar: React.FC<Props> = ({
           target="_blank"
           rel="noreferrer"
           onClick={(e) => e.stopPropagation()}
-          className="absolute -bottom-1 -right-1 p-0.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xs flex items-center justify-center hover:scale-110 transition-transform cursor-pointer"
+          className="absolute -bottom-1 -right-1 p-0.5 rounded-full bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700 shadow-xs flex items-center justify-center hover:scale-110 transition-transform cursor-pointer"
           title={`Abrir perfil: ${socialUrl}`}
         >
           {getSocialBadge()}

@@ -11,12 +11,15 @@ import {
   MapPin,
   ArrowRight,
 } from 'lucide-react';
-import { formatMoney, getCurrencyBadge } from '../../../core/utils/currencyFormatter';
+import { formatMoney } from '../../../core/utils/currencyFormatter';
+import { formatTicketNumber } from '../../../core/utils/ticketNumbers';
+import { buildDebtReminderMessage, buildWhatsAppUrl } from '../../../core/utils/whatsappUtils';
 
 interface Props {
   isOpen: boolean;
   onClose: () => void;
   merchants: Merchant[];
+  campaignName?: string;
   onSelectMerchant: (merchant: Merchant) => void;
   onOpenAbono: (merchant: Merchant) => void;
 }
@@ -24,6 +27,7 @@ interface Props {
 interface ContentProps {
   onClose: () => void;
   merchants: Merchant[];
+  campaignName?: string;
   onSelectMerchant: (merchant: Merchant) => void;
   onOpenAbono: (merchant: Merchant) => void;
 }
@@ -31,12 +35,12 @@ interface ContentProps {
 const QuickSearchContent: React.FC<ContentProps> = ({
   onClose,
   merchants,
+  campaignName,
   onSelectMerchant,
   onOpenAbono,
 }) => {
   const [query, setQuery] = useState('');
 
-  // Listener para cerrar con tecla ESC
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -51,39 +55,40 @@ const QuickSearchContent: React.FC<ContentProps> = ({
     const clean = query.trim().toLowerCase();
     if (!clean) return merchants.slice(0, 8);
 
-    return merchants.filter(
-      (m) =>
+    return merchants.filter((m) => {
+      const matchesNumber =
+        Array.isArray(m.ticketNumbers) &&
+        m.ticketNumbers.some((n) => formatTicketNumber(n).includes(clean));
+      return (
         m.name.toLowerCase().includes(clean) ||
         m.phone.toLowerCase().includes(clean) ||
         m.address.toLowerCase().includes(clean) ||
-        (m.socialUrl && m.socialUrl.toLowerCase().includes(clean))
-    );
+        (m.socialUrl && m.socialUrl.toLowerCase().includes(clean)) ||
+        matchesNumber
+      );
+    });
   }, [merchants, query]);
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-24 px-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-      <div
-        className="fixed inset-0"
-        onClick={onClose}
-        aria-hidden="true"
-      />
+      <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
 
-      <div className="relative w-full max-w-xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden z-10 flex flex-col max-h-[75vh]">
-        {/* Barra de Búsqueda */}
-        <div className="flex items-center px-4 py-3.5 border-b border-slate-200 dark:border-slate-800 gap-3">
+      <div className="relative w-full max-w-xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-[#E2E8F0] dark:border-slate-800 overflow-hidden z-10 flex flex-col max-h-[75vh]">
+        <div className="flex items-center px-4 py-3.5 border-b border-[#E2E8F0] dark:border-slate-800 gap-3">
           <Search className="w-5 h-5 text-slate-400 shrink-0" />
           <input
             autoFocus
             type="text"
-            placeholder="Buscar patrocinador, teléfono o dirección... (Esc para salir)"
+            placeholder="Buscar patrocinador, teléfono o número (00–99)..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="w-full bg-transparent text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
+            className="w-full bg-transparent text-sm text-[#0F172A] dark:text-white placeholder:text-slate-400 focus:outline-none"
           />
           {query && (
             <button
+              type="button"
               onClick={() => setQuery('')}
-              className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -93,23 +98,21 @@ const QuickSearchContent: React.FC<ContentProps> = ({
           </span>
         </div>
 
-        {/* Resultados */}
         <div className="overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 p-2">
           {results.length === 0 ? (
             <div className="py-12 text-center text-slate-400">
               <Store className="w-8 h-8 mx-auto mb-2 opacity-40" />
-              <p className="text-xs font-semibold">No se encontraron patrocinadores con esa búsqueda</p>
+              <p className="text-xs font-semibold">
+                No se encontraron patrocinadores con esa búsqueda
+              </p>
             </div>
           ) : (
             results.map((m) => {
-              const currency = m.currency || 'COP';
               const remaining = Math.max(0, m.totalFee - m.amountPaid);
-              const cleanPhone = m.phone.replace(/[^0-9]/g, '');
-              const waMsg = encodeURIComponent(
-                `Hola ${m.name}, te escribimos de la Gestión de Publicidad para coordinar el saldo pendiente de ${formatMoney(remaining, currency, true)}.`
-              );
-              const waUrl = `https://wa.me/${cleanPhone}?text=${waMsg}`;
-              const currBadge = getCurrencyBadge(currency);
+              const waUrl =
+                remaining > 0
+                  ? buildWhatsAppUrl(m.phone, buildDebtReminderMessage(m, campaignName))
+                  : '';
 
               return (
                 <div
@@ -132,49 +135,48 @@ const QuickSearchContent: React.FC<ContentProps> = ({
                     />
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <p className="font-bold text-xs text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 truncate">
+                        <p className="font-bold text-xs text-[#0F172A] dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-400 truncate">
                           {m.name}
                         </p>
-                        <span className={`text-[9px] font-extrabold px-1 py-0.1 rounded border ${currBadge.bgClass} ${currBadge.textClass} ${currBadge.borderClass}`}>
-                          {currBadge.flag} {currBadge.label}
-                        </span>
                       </div>
-                      <div className="flex items-center gap-2 text-[11px] text-slate-400 mt-0.5">
+                      <div className="flex items-center gap-2 text-[11px] text-slate-400 mt-0.5 tabular-nums">
                         <span className="flex items-center gap-1">
                           <Phone className="w-3 h-3" />
                           <span>{m.phone}</span>
                         </span>
-                        <span>•</span>
-                        <span className="flex items-center gap-1 truncate max-w-[150px]">
-                          <MapPin className="w-3 h-3 shrink-0" />
-                          <span className="truncate">{m.address}</span>
-                        </span>
+                        {m.address && (
+                          <>
+                            <span>•</span>
+                            <span className="flex items-center gap-1 truncate max-w-[150px]">
+                              <MapPin className="w-3 h-3 shrink-0" />
+                              <span className="truncate">{m.address}</span>
+                            </span>
+                          </>
+                        )}
                       </div>
                     </div>
                   </button>
 
                   <div className="flex items-center gap-2 shrink-0 ml-3">
-                    {/* Indicador de Deuda */}
-                    <div className="text-right text-xs">
+                    <div className="text-right text-xs tabular-nums">
                       {remaining > 0 ? (
                         <span className="font-bold text-rose-600 dark:text-rose-400 block">
-                          Debe: {formatMoney(remaining, currency)}
+                          Saldo: {formatMoney(remaining)}
                         </span>
                       ) : (
-                        <span className="font-bold text-emerald-600 dark:text-emerald-400 block">
-                          Solvente
+                        <span className="font-bold text-emerald-700 dark:text-emerald-400 block">
+                          Pagado
                         </span>
                       )}
                     </div>
 
-                    {/* Botones de acción directa */}
-                    {cleanPhone && remaining > 0 && (
+                    {waUrl && (
                       <a
                         href={waUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50"
-                        title="Cobrar por WhatsApp"
+                        className="p-1.5 rounded-lg text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/50"
+                        title="Recordar saldo por WhatsApp"
                       >
                         <MessageCircle className="w-4 h-4" />
                       </a>
@@ -201,7 +203,7 @@ const QuickSearchContent: React.FC<ContentProps> = ({
                         onSelectMerchant(m);
                         onClose();
                       }}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
                     >
                       <ArrowRight className="w-4 h-4" />
                     </button>
@@ -212,10 +214,9 @@ const QuickSearchContent: React.FC<ContentProps> = ({
           )}
         </div>
 
-        {/* Footer info */}
-        <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800/40 border-t border-slate-200 dark:border-slate-800 text-[11px] text-slate-500 flex justify-between items-center">
+        <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800/40 border-t border-[#E2E8F0] dark:border-slate-800 text-[11px] text-slate-500 flex justify-between items-center tabular-nums">
           <span>{results.length} patrocinadores coincidentes</span>
-          <span className="text-[10px] text-slate-400">Presiona Enter o haz clic para ver detalle</span>
+          <span className="text-[10px] text-slate-400">Haz clic para abrir el detalle</span>
         </div>
       </div>
     </div>
@@ -226,6 +227,7 @@ export const QuickSearchModal: React.FC<Props> = ({
   isOpen,
   onClose,
   merchants,
+  campaignName,
   onSelectMerchant,
   onOpenAbono,
 }) => {
@@ -235,6 +237,7 @@ export const QuickSearchModal: React.FC<Props> = ({
     <QuickSearchContent
       onClose={onClose}
       merchants={merchants}
+      campaignName={campaignName}
       onSelectMerchant={onSelectMerchant}
       onOpenAbono={onOpenAbono}
     />

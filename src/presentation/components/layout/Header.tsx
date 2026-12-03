@@ -1,9 +1,14 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Menu, Plus, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, Menu, Plus, ShieldCheck } from 'lucide-react';
 import { ThemeToggle } from '../common/ThemeToggle';
 import type { ActiveTab } from './Sidebar';
 import { useModalStore } from '../../stores/useModalStore';
+import {
+  BACKUP_STATUS_EVENT,
+  getBackupStatus,
+  type BackupStatus,
+} from '../../../core/utils/backupManager';
 
 interface Props {
   activeTab?: ActiveTab;
@@ -18,16 +23,27 @@ export const Header: React.FC<Props> = ({
   onOpenMobileSidebar,
   onOpenAddTicket,
   onOpenBackup,
-  campaignName: _campaignName,
 }) => {
   const location = useLocation();
   const openAddTicket = useModalStore((s) => s.openAddTicket);
   const openBackup = useModalStore((s) => s.openBackup);
+  const [backupStatus, setBackupStatus] = useState<BackupStatus>(() => getBackupStatus());
+
+  useEffect(() => {
+    const syncStatus = () => setBackupStatus(getBackupStatus());
+    window.addEventListener(BACKUP_STATUS_EVENT, syncStatus);
+    const timer = window.setInterval(syncStatus, 60_000);
+    return () => {
+      window.removeEventListener(BACKUP_STATUS_EVENT, syncStatus);
+      window.clearInterval(timer);
+    };
+  }, []);
 
   const resolvedAddTicket = onOpenAddTicket ?? (() => openAddTicket(true));
   const resolvedBackup = onOpenBackup ?? (() => openBackup(true));
 
   const getTabFromPath = (pathname: string): ActiveTab => {
+    if (pathname === '/tablero') return 'board';
     if (pathname === '/patrocinadores') return 'all-merchants';
     if (pathname === '/deudores') return 'debtors';
     if (pathname === '/abonos') return 'abonos';
@@ -38,28 +54,40 @@ export const Header: React.FC<Props> = ({
 
   const titles: Record<ActiveTab, { title: string; subtitle?: string }> = {
     dashboard: {
-      title: 'Sistema de Gestión de Venta de Publicidad',
-      subtitle: '',
+      title: 'Control de Patrocinios & Rifa',
+      subtitle: 'Seguimiento comercial, cobranza y espacios 00–99',
+    },
+    board: {
+      title: 'Tablero de Números',
+      subtitle: 'Disponibilidad y estado en tiempo real (00–99)',
     },
     'all-merchants': {
-      title: 'Comercios Totales',
-      subtitle: 'Listado completo de establecimientos que adquirieron espacios publicitarios',
+      title: 'Patrocinadores',
+      subtitle: 'Directorio completo de comercios y espacios asignados',
     },
     debtors: {
-      title: 'Tabla de Deudores',
-      subtitle: 'Comercios con pago pendiente (Alerta en Rojo)',
+      title: 'Patrocinadores Pendientes',
+      subtitle: 'Comercios sin abonos registrados a la fecha',
     },
     abonos: {
-      title: 'Tabla de Abonos',
-      subtitle: 'Comercios con pagos parciales y saldos a liquidar (Amarillo)',
+      title: 'Patrocinadores con Abono',
+      subtitle: 'Comercios con pagos parciales y saldo por liquidar',
     },
   };
 
   const { title, subtitle } = titles[activeTab] || titles.dashboard;
 
+  const backupTooltip = backupStatus.needsBackup
+    ? `Respaldo recomendado (${
+        backupStatus.reason === 'changes'
+          ? `${backupStatus.changesSinceBackup} cambios sin respaldar`
+          : 'más de 7 días desde el último respaldo'
+      })`
+    : 'Copia de seguridad y restauración de datos';
+
   return (
-    <header className="sticky top-0 z-20 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3">
-      <div className="flex items-center gap-3">
+    <header className="sticky top-0 z-20 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-[#E2E8F0] dark:border-slate-800 px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3">
+      <div className="flex items-center gap-3 min-w-0">
         <button
           onClick={onOpenMobileSidebar}
           className="p-2 -ml-1 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl md:hidden cursor-pointer"
@@ -68,38 +96,50 @@ export const Header: React.FC<Props> = ({
           <Menu className="w-5 h-5" />
         </button>
 
-        <div>
-          <h1 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight leading-snug">
+        <div className="min-w-0">
+          <h1 className="text-base sm:text-lg font-extrabold text-[#0F172A] dark:text-white tracking-tight leading-snug truncate">
             {title}
           </h1>
           {subtitle ? (
-            <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1">
-              {subtitle}
-            </p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1">{subtitle}</p>
           ) : null}
         </div>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 shrink-0">
         <button
           type="button"
           onClick={resolvedBackup}
-          className="p-2 rounded-xl text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer flex items-center gap-1.5 text-xs font-semibold"
-          title="Copia de seguridad y restauración de datos"
+          className={`px-2.5 py-2 rounded-xl transition-colors cursor-pointer flex items-center gap-1.5 text-xs font-semibold border ${
+            backupStatus.needsBackup
+              ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800 hover:bg-amber-100 dark:hover:bg-amber-950'
+              : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800'
+          }`}
+          title={backupTooltip}
         >
-          <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+          {backupStatus.needsBackup ? (
+            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+          ) : (
+            <ShieldCheck className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
+          )}
           <span className="hidden md:inline">Respaldo</span>
+          {backupStatus.needsBackup && (
+            <span className="hidden lg:inline px-1.5 py-0.5 rounded-md bg-amber-200/80 dark:bg-amber-900 text-amber-950 dark:text-amber-100 text-[10px] font-bold">
+              Respaldo recomendado
+            </span>
+          )}
         </button>
 
         <ThemeToggle className="hidden sm:flex" />
 
         <button
+          type="button"
           onClick={resolvedAddTicket}
-          className="flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-md shadow-indigo-600/20 cursor-pointer transition-all active:scale-95 whitespace-nowrap"
+          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs shadow-xs cursor-pointer transition-colors active:scale-95 whitespace-nowrap"
         >
-          <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-          <span className="hidden sm:inline">Añadir Ticket</span>
-          <span className="sm:hidden">Ticket</span>
+          <Plus className="w-4 h-4" />
+          <span className="hidden sm:inline">Nuevo Patrocinio</span>
+          <span className="sm:hidden">Nuevo</span>
         </button>
       </div>
     </header>

@@ -1,58 +1,40 @@
-export type CurrencyCode = 'COP' | 'USD';
+export type CurrencyCode = 'COP';
 
-export function formatMoney(
-  amount: number = 0,
-  currency: CurrencyCode = 'COP',
-  showCode: boolean = false
-): string {
+/**
+ * Formatea un monto en Pesos Colombianos (COP) sin decimales.
+ */
+export function formatMoney(amount: number = 0, showCode: boolean = false): string {
   const clean = isNaN(amount) ? 0 : amount;
-
-  if (currency === 'COP') {
-    // Formato estándar Colombia: sin decimales, separador de miles con punto
-    const num = Math.round(clean);
-    const formatted = new Intl.NumberFormat('es-CO', {
-      style: 'currency',
-      currency: 'COP',
-      maximumFractionDigits: 0,
-      minimumFractionDigits: 0,
-    }).format(num);
-
-    return showCode ? `${formatted} COP` : formatted;
-  }
-
-  // Formato Dólares USD
-  const formatted = new Intl.NumberFormat('en-US', {
+  const num = Math.round(clean);
+  const formatted = new Intl.NumberFormat('es-CO', {
     style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(clean);
+    currency: 'COP',
+    maximumFractionDigits: 0,
+    minimumFractionDigits: 0,
+  }).format(num);
 
-  return showCode ? `${formatted} USD` : formatted;
+  return showCode ? `${formatted} COP` : formatted;
 }
 
-export function getCurrencyBadge(currency: CurrencyCode = 'COP'): {
-  label: string;
-  flag: string;
-  bgClass: string;
-  textClass: string;
-  borderClass: string;
-} {
-  if (currency === 'USD') {
-    return {
-      label: 'USD',
-      flag: '💵',
-      bgClass: 'bg-emerald-50 dark:bg-emerald-950/60',
-      textClass: 'text-emerald-700 dark:text-emerald-300',
-      borderClass: 'border-emerald-200 dark:border-emerald-900',
-    };
-  }
+/**
+ * Formatea un valor numérico o cadena en vivo con separadores de miles para inputs editables en COP.
+ * Ej: "50000" -> "50.000"
+ */
+export function formatEditableAmount(raw: string | number): string {
+  const str = typeof raw === 'number' ? (Number.isFinite(raw) ? String(Math.round(raw)) : '') : raw;
+  if (!str) return '';
 
-  return {
-    label: 'COP',
-    flag: '🇨🇴',
-    bgClass: 'bg-blue-50 dark:bg-blue-950/60',
-    textClass: 'text-blue-700 dark:text-blue-300',
-    borderClass: 'border-blue-200 dark:border-blue-900',
-  };
+  const digits = str.replace(/\D/g, '');
+  if (!digits) return '';
+  const cleaned = digits.replace(/^0+(?=\d)/, '');
+  return cleaned.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+/**
+ * Convierte un texto formateado con separadores de miles de vuelta a número entero COP.
+ */
+export function parseEditableAmount(formatted: string): number {
+  if (!formatted) return 0;
+  const digits = formatted.replace(/\D/g, '');
+  return digits ? parseInt(digits, 10) : 0;
 }

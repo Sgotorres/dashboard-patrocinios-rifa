@@ -3,6 +3,7 @@ import type { Merchant } from '../../domain/models/Merchant';
 
 interface ModalState {
   isAddTicketOpen: boolean;
+  preselectedTicketNumber: number | null;
   isConfigOpen: boolean;
   isBackupOpen: boolean;
   isSearchOpen: boolean;
@@ -10,7 +11,7 @@ interface ModalState {
   editMerchant: Merchant | null;
   abonoMerchant: Merchant | null;
 
-  openAddTicket: (open?: boolean) => void;
+  openAddTicket: (open?: boolean, ticketNumber?: number | null) => void;
   openConfig: (open?: boolean) => void;
   openBackup: (open?: boolean) => void;
   openSearch: (open?: boolean) => void;
@@ -21,6 +22,7 @@ interface ModalState {
 
 export const useModalStore = create<ModalState>((set) => ({
   isAddTicketOpen: false,
+  preselectedTicketNumber: null,
   isConfigOpen: false,
   isBackupOpen: false,
   isSearchOpen: false,
@@ -28,7 +30,11 @@ export const useModalStore = create<ModalState>((set) => ({
   editMerchant: null,
   abonoMerchant: null,
 
-  openAddTicket: (open = true) => set({ isAddTicketOpen: open }),
+  openAddTicket: (open = true, ticketNumber = null) =>
+    set({
+      isAddTicketOpen: open,
+      preselectedTicketNumber: open ? ticketNumber : null,
+    }),
   openConfig: (open = true) => set({ isConfigOpen: open }),
   openBackup: (open = true) => set({ isBackupOpen: open }),
   openSearch: (open = true) => set({ isSearchOpen: open }),

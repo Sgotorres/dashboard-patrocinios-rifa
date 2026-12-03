@@ -1,12 +1,13 @@
 export interface RaffleStats {
   id: string;
   campaignName: string;
-  totalTickets: number; // Meta impuesta de tickets / espacios (1000, 2000, etc.)
-  ticketsSold: number;  // Total tickets vendidos
-  ticketPrice: number;  // Precio base
+  totalTickets: number; // Límite operativo de la rifa: 100 espacios (números 00 al 99)
+  ticketsSold: number;  // Total de espacios vendidos
+  ticketPrice: number;  // Precio base en COP
   ticketPriceCOP?: number; // Precio sugerido en Pesos Colombianos (COP)
-  ticketPriceUSD?: number; // Precio sugerido en Dólares (USD)
-  targetRevenue: number;// Total meta financiera calculada
+  ticketPriceUSD?: number; // Campo legado opcional por compatibilidad con respaldos antiguos
+  targetRevenue: number; // Total meta financiera calculada en COP
+  winningNumber?: number | null; // Número ganador oficial de la campaña (00–99)
 }
 
 export interface UpdateRaffleStatsDTO {
@@ -15,5 +16,5 @@ export interface UpdateRaffleStatsDTO {
   ticketsSold?: number;
   ticketPrice?: number;
   ticketPriceCOP?: number;
-  ticketPriceUSD?: number;
+  winningNumber?: number | null;
 }

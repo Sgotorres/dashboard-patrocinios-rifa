@@ -1,4 +1,4 @@
-import type { Merchant } from '../models/Merchant';
+import type { Merchant, PaymentMethod } from '../models/Merchant';
 import type { IMerchantRepository } from '../repositories/IMerchantRepository';
 
 export class MarkAsPaidUseCase {
@@ -8,7 +8,7 @@ export class MarkAsPaidUseCase {
     this.merchantRepo = merchantRepo;
   }
 
-  async execute(id: string): Promise<Merchant> {
-    return this.merchantRepo.markAsPaid(id);
+  async execute(id: string, method: PaymentMethod = 'Efectivo'): Promise<Merchant> {
+    return this.merchantRepo.markAsPaid(id, method);
   }
 }

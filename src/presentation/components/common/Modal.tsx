@@ -54,7 +54,7 @@ export const Modal: React.FC<Props> = ({
         aria-modal="true"
       >
         {(title || subtitle) && (
-          <div className="flex items-start justify-between px-6 pt-5 pb-3 border-b border-slate-100 dark:border-slate-800/80">
+          <div className="shrink-0 relative z-20 flex items-start justify-between px-6 pt-5 pb-3.5 bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800/80">
             <div>
               {title && <h3 className="text-base sm:text-lg font-bold tracking-tight">{title}</h3>}
               {subtitle && <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{subtitle}</p>}
@@ -70,7 +70,7 @@ export const Modal: React.FC<Props> = ({
           </div>
         )}
 
-        <div className="p-6 overflow-y-auto">
+        <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 scroll-pt-5">
           {children}
         </div>
       </div>

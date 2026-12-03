@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { ThemeProvider } from './core/context/ThemeContext';
 import { AppLayout } from './presentation/components/layout/AppLayout';
@@ -9,6 +9,7 @@ import { useModalStore } from './presentation/stores/useModalStore';
 
 // Vistas
 import { DashboardOverviewPage } from './presentation/pages/DashboardOverviewPage';
+import { RaffleBoardPage } from './presentation/pages/RaffleBoardPage';
 import { AllMerchantsPage } from './presentation/pages/AllMerchantsPage';
 import { DebtorsPage } from './presentation/pages/DebtorsPage';
 import { AbonosPage } from './presentation/pages/AbonosPage';
@@ -22,6 +23,9 @@ import { CampaignConfigModal } from './presentation/components/dashboard/Campaig
 import { BackupModal } from './presentation/components/common/BackupModal';
 import { QuickSearchModal } from './presentation/components/common/QuickSearchModal';
 import { ErrorBoundary } from './presentation/components/common/ErrorBoundary';
+import { LicenseGateModal } from './presentation/components/license/LicenseGateModal';
+import { LicenseUpgradeModal } from './presentation/components/license/LicenseUpgradeModal';
+import { useLicenseStore } from './presentation/stores/useLicenseStore';
 
 function DashboardApp() {
   const {
@@ -36,11 +40,14 @@ function DashboardApp() {
   const updateMerchant = useMerchantsStore((s) => s.updateMerchant);
   const markAsPaid = useMerchantsStore((s) => s.markAsPaid);
   const addPayment = useMerchantsStore((s) => s.addPayment);
+  const removePayment = useMerchantsStore((s) => s.removePayment);
   const addTickets = useMerchantsStore((s) => s.addTickets);
+  const toggleMerchantChecklist = useMerchantsStore((s) => s.toggleMerchantChecklist);
   const deleteMerchant = useMerchantsStore((s) => s.deleteMerchant);
 
   // Modal store state
   const isAddTicketOpen = useModalStore((s) => s.isAddTicketOpen);
+  const preselectedTicketNumber = useModalStore((s) => s.preselectedTicketNumber);
   const isConfigOpen = useModalStore((s) => s.isConfigOpen);
   const isBackupOpen = useModalStore((s) => s.isBackupOpen);
   const isSearchOpen = useModalStore((s) => s.isSearchOpen);
@@ -73,15 +80,15 @@ function DashboardApp() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [openSearch]);
 
-  // Sincronizar el comercio seleccionado en detalle con el estado más reciente
   const currentDetailMerchant = detailMerchant
     ? merchants.find((m) => m.id === detailMerchant.id) || detailMerchant
     : null;
 
   return (
-    <AppLayout>
+    <AppLayout campaignName={stats?.campaignName}>
       <Routes>
         <Route path="/" element={<DashboardOverviewPage />} />
+        <Route path="/tablero" element={<RaffleBoardPage />} />
         <Route path="/patrocinadores" element={<AllMerchantsPage />} />
         <Route path="/deudores" element={<DebtorsPage />} />
         <Route path="/debtors" element={<Navigate to="/deudores" replace />} />
@@ -89,31 +96,37 @@ function DashboardApp() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
 
-      {/* Add Ticket / Register Merchant Modal */}
+      {/* Registrar Nuevo Patrocinio / Añadir Espacios */}
       <AddTicketModal
         isOpen={isAddTicketOpen}
         onClose={() => openAddTicket(false)}
-        defaultTicketPrice={stats?.ticketPriceCOP || 50000}
+        defaultTicketPrice={stats?.ticketPriceCOP || stats?.ticketPrice || 50000}
+        campaignName={stats?.campaignName}
         existingMerchants={merchants}
+        preselectedNumber={preselectedTicketNumber}
         onRegisterNewMerchant={async (dto) => {
           const res = await createMerchant(dto);
           await refreshStats();
           return res;
         }}
-        onAddTicketsToExisting={async (id, count) => {
-          const res = await addTickets(id, count);
+        onAddTicketsToExisting={async (id, count, newNumbers) => {
+          const res = await addTickets(id, count, newNumbers);
           await refreshStats();
           return res;
         }}
+        onAddPaymentToExisting={addPayment}
       />
 
-      {/* Merchant Detail Modal */}
+      {/* Detalle de Patrocinador */}
       <MerchantDetailModal
         merchant={currentDetailMerchant}
         isOpen={Boolean(detailMerchant)}
+        campaignName={stats?.campaignName}
         onClose={() => openDetail(null)}
         onOpenAbono={openAbono}
         onMarkAsPaid={markAsPaid}
+        onRemovePayment={removePayment}
+        onToggleChecklist={toggleMerchantChecklist}
         onEdit={openEdit}
         onDelete={async (id) => {
           await deleteMerchant(id);
@@ -122,26 +135,29 @@ function DashboardApp() {
         onAddTicket={() => openAddTicket(true)}
       />
 
-      {/* Quick Abono Modal con Recibo WhatsApp */}
+      {/* Modal Rápido de Abono con Comprobante WhatsApp */}
       <QuickAbonoModal
         merchant={abonoMerchant}
         isOpen={Boolean(abonoMerchant)}
+        campaignName={stats?.campaignName}
         onClose={() => openAbono(null)}
         onSubmit={addPayment}
       />
 
-      {/* Edit Merchant Modal */}
+      {/* Editar Patrocinador */}
       <MerchantFormModal
         isOpen={Boolean(editMerchant)}
         initialData={editMerchant}
+        existingMerchants={merchants}
         onClose={() => openEdit(null)}
         onSubmit={async (id, data) => {
           await updateMerchant(id, data);
           await refreshStats();
         }}
+        onAddPayment={addPayment}
       />
 
-      {/* Campaign Config Modal */}
+      {/* Configuración de Campaña */}
       <CampaignConfigModal
         isOpen={isConfigOpen}
         onClose={() => openConfig(false)}
@@ -149,7 +165,7 @@ function DashboardApp() {
         onSave={updateCampaign}
       />
 
-      {/* Backup and Restore Modal */}
+      {/* Respaldo y Restauración */}
       <BackupModal
         isOpen={isBackupOpen}
         onClose={() => openBackup(false)}
@@ -159,11 +175,12 @@ function DashboardApp() {
         }}
       />
 
-      {/* Quick Search Spotlight Modal (Ctrl+K) */}
+      {/* Buscador Rápido (Ctrl+K) */}
       <QuickSearchModal
         isOpen={isSearchOpen}
         onClose={() => openSearch(false)}
         merchants={merchants}
+        campaignName={stats?.campaignName}
         onSelectMerchant={openDetail}
         onOpenAbono={openAbono}
       />
@@ -172,13 +189,38 @@ function DashboardApp() {
 }
 
 export function App() {
+  const isElectron = useLicenseStore((s) => s.isElectron);
+  const licenseLoading = useLicenseStore((s) => s.loading);
+  const licenseState = useLicenseStore((s) => s.licenseState);
+  const refreshLicense = useLicenseStore((s) => s.refreshLicense);
+
+  useEffect(() => {
+    if (isElectron) {
+      void refreshLicense();
+    }
+  }, [isElectron, refreshLicense]);
+
+  const isLockedInElectron =
+    isElectron && !licenseLoading && licenseState !== null && !licenseState.isLicensed;
+
   return (
     <ErrorBoundary>
       <ThemeProvider>
-        <BrowserRouter>
-          <DashboardApp />
+        <HashRouter>
+          {isElectron && licenseLoading ? (
+            <div className="min-h-screen bg-[#F8FAFC] dark:bg-slate-950 flex items-center justify-center p-6 text-xs text-slate-500 dark:text-slate-400 font-semibold">
+              Verificando licencia local...
+            </div>
+          ) : isLockedInElectron && licenseState ? (
+            <LicenseGateModal licenseState={licenseState} />
+          ) : (
+            <>
+              <DashboardApp />
+              <LicenseUpgradeModal />
+            </>
+          )}
           <Toaster richColors position="top-right" closeButton />
-        </BrowserRouter>
+        </HashRouter>
       </ThemeProvider>
     </ErrorBoundary>
   );

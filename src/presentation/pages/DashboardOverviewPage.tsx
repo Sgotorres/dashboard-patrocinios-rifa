@@ -1,20 +1,25 @@
 import React, { useDeferredValue, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { TicketProgressBar } from '../components/dashboard/TicketProgressBar';
 import { FinanceSummaryCards } from '../components/dashboard/FinanceSummaryCards';
+import { PaymentMethodCashbox } from '../components/dashboard/PaymentMethodCashbox';
 import { TableFilterBar } from '../components/tables/TableFilterBar';
 import { MerchantsDataTable } from '../components/tables/MerchantsDataTable';
 import { ExcelExportModal } from '../components/common/ExcelExportModal';
 import type { RaffleStats } from '../../domain/models/RaffleStats';
 import type { Merchant } from '../../domain/models/Merchant';
-import type { CurrencyFilter, CurrencyFinances, FilterStatus } from '../hooks/useMerchants';
 import { sortMerchants, type SortOption } from '../../core/utils/merchantSorter';
-import { Sparkles, ArrowRight, FileSpreadsheet } from 'lucide-react';
+import { formatTicketNumber } from '../../core/utils/ticketNumbers';
 import {
+  calculateCashboxByMethod,
   calculateCashboxToday,
   calculateMerchantCounts,
   calculateMerchantFinances,
+  calculateOperationalCounts,
+  matchesOperationalFilter,
   useMerchantsStore,
+  type FilterStatus,
+  type MerchantFinances,
+  type OperationalFilter,
 } from '../stores/useMerchantsStore';
 import { useModalStore } from '../stores/useModalStore';
 import { useTicketStats } from '../hooks/useTicketStats';
@@ -25,13 +30,9 @@ interface Props {
   remainingTickets?: number;
   onOpenConfig?: () => void;
   onOpenAddTicket?: () => void;
-  finances?: {
-    cop: CurrencyFinances;
-    usd: CurrencyFinances;
-  };
+  finances?: MerchantFinances;
   todayCashbox?: {
     totalTodayCOP: number;
-    totalTodayUSD: number;
     countToday: number;
   };
   merchants?: Merchant[];
@@ -39,30 +40,27 @@ interface Props {
   loading?: boolean;
   filter?: FilterStatus;
   setFilter?: (f: FilterStatus) => void;
-  currencyFilter?: CurrencyFilter;
-  setCurrencyFilter?: (c: CurrencyFilter) => void;
+  operationalFilter?: OperationalFilter;
+  setOperationalFilter?: (op: OperationalFilter) => void;
   search?: string;
   setSearch?: (s: string) => void;
   sortBy?: SortOption;
   setSortBy?: (s: SortOption) => void;
-  counts?: { all: number; paid: number; pending: number; unpaid: number; cop: number; usd: number };
+  counts?: { all: number; paid: number; pending: number; unpaid: number };
   onSelectMerchant?: (m: Merchant) => void;
   onOpenAbono?: (m: Merchant) => void;
   onMarkAsPaid?: (id: string) => void;
-  onGoToSection?: (section: 'all-merchants' | 'debtors' | 'abonos') => void;
 }
 
 export const DashboardOverviewPage: React.FC<Props> = (props) => {
-  const navigate = useNavigate();
   const [isExportOpen, setIsExportOpen] = useState(false);
 
-  // Hook ticket stats fallback
   const ticketStats = useTicketStats();
   const stats = props.stats !== undefined ? props.stats : ticketStats.stats;
   const percentage = props.percentage !== undefined ? props.percentage : ticketStats.percentage;
-  const remainingTickets = props.remainingTickets !== undefined ? props.remainingTickets : ticketStats.remainingTickets;
+  const remainingTickets =
+    props.remainingTickets !== undefined ? props.remainingTickets : ticketStats.remainingTickets;
 
-  // Modal store fallback
   const openConfig = useModalStore((s) => s.openConfig);
   const openAddTicket = useModalStore((s) => s.openAddTicket);
   const openDetailModal = useModalStore((s) => s.openDetail);
@@ -73,13 +71,12 @@ export const DashboardOverviewPage: React.FC<Props> = (props) => {
   const onSelectMerchant = props.onSelectMerchant ?? openDetailModal;
   const onOpenAbono = props.onOpenAbono ?? openAbonoModal;
 
-  // Merchants store fallback
   const storeMerchants = useMerchantsStore((s) => s.merchants);
   const storeLoading = useMerchantsStore((s) => s.loading);
   const storeFilter = useMerchantsStore((s) => s.filter);
   const storeSetFilter = useMerchantsStore((s) => s.setFilter);
-  const storeCurrencyFilter = useMerchantsStore((s) => s.currencyFilter);
-  const storeSetCurrencyFilter = useMerchantsStore((s) => s.setCurrencyFilter);
+  const storeOperationalFilter = useMerchantsStore((s) => s.operationalFilter);
+  const storeSetOperationalFilter = useMerchantsStore((s) => s.setOperationalFilter);
   const storeSearch = useMerchantsStore((s) => s.search);
   const storeSetSearch = useMerchantsStore((s) => s.setSearch);
   const storeSortBy = useMerchantsStore((s) => s.sortBy);
@@ -91,8 +88,8 @@ export const DashboardOverviewPage: React.FC<Props> = (props) => {
   const loading = props.loading ?? storeLoading;
   const filter = props.filter ?? storeFilter;
   const setFilter = props.setFilter ?? storeSetFilter;
-  const currencyFilter = props.currencyFilter ?? storeCurrencyFilter;
-  const setCurrencyFilter = props.setCurrencyFilter ?? storeSetCurrencyFilter;
+  const operationalFilter = props.operationalFilter ?? storeOperationalFilter;
+  const setOperationalFilter = props.setOperationalFilter ?? storeSetOperationalFilter;
   const search = props.search ?? storeSearch;
   const setSearch = props.setSearch ?? storeSetSearch;
   const sortBy = props.sortBy ?? storeSortBy;
@@ -109,10 +106,20 @@ export const DashboardOverviewPage: React.FC<Props> = (props) => {
     return calculateCashboxToday(allMerchants);
   }, [props.todayCashbox, allMerchants]);
 
+  const cashboxByMethod = useMemo(
+    () => calculateCashboxByMethod(allMerchants),
+    [allMerchants]
+  );
+
   const counts = useMemo(() => {
     if (props.counts) return props.counts;
     return calculateMerchantCounts(allMerchants);
   }, [props.counts, allMerchants]);
+
+  const operationalCounts = useMemo(
+    () => calculateOperationalCounts(allMerchants),
+    [allMerchants]
+  );
 
   const deferredSearch = useDeferredValue(search);
 
@@ -124,130 +131,83 @@ export const DashboardOverviewPage: React.FC<Props> = (props) => {
     const query = deferredSearch.toLowerCase().trim();
     const filtered = allMerchants.filter((m) => {
       const matchesFilter = filter === 'all' || m.paymentStatus === filter;
-      const matchesCurrency = currencyFilter === 'all' || (m.currency || 'COP') === currencyFilter;
+      const matchesOperational = matchesOperationalFilter(m, operationalFilter);
+      const matchesNumber =
+        Array.isArray(m.ticketNumbers) &&
+        m.ticketNumbers.some((n) => formatTicketNumber(n).includes(query));
       const matchesSearch =
         !query ||
         m.name.toLowerCase().includes(query) ||
         m.phone.toLowerCase().includes(query) ||
         m.address.toLowerCase().includes(query) ||
-        (m.socialUrl && m.socialUrl.toLowerCase().includes(query));
-      return matchesFilter && matchesCurrency && matchesSearch;
+        (m.socialUrl && m.socialUrl.toLowerCase().includes(query)) ||
+        matchesNumber;
+      return matchesFilter && matchesOperational && matchesSearch;
     });
 
     return sortMerchants(filtered, sortBy);
-  }, [props.merchants, props.allMerchants, allMerchants, deferredSearch, filter, currencyFilter, sortBy]);
-
-  const handleGoToSection = (section: 'all-merchants' | 'debtors' | 'abonos') => {
-    if (props.onGoToSection) {
-      props.onGoToSection(section);
-      return;
-    }
-    const routeMap: Record<'all-merchants' | 'debtors' | 'abonos', string> = {
-      'all-merchants': '/patrocinadores',
-      'debtors': '/deudores',
-      'abonos': '/abonos',
-    };
-    navigate(routeMap[section]);
-  };
+  }, [
+    props.merchants,
+    props.allMerchants,
+    allMerchants,
+    deferredSearch,
+    filter,
+    operationalFilter,
+    sortBy,
+  ]);
 
   return (
-    <div className="space-y-6">
-      {/* Ticket Progress Card */}
+    <div className="space-y-5">
+      {/* Progreso de espacios 00–99 */}
       <TicketProgressBar
         stats={stats}
         percentage={percentage}
         remainingTickets={remainingTickets}
         onOpenConfig={onOpenConfig}
-        onOpenAddTicket={onOpenAddTicket}
       />
 
-      {/* Finance KPI Cards con Selector Bimoneda COP / USD */}
+      {/* Resumen financiero en COP */}
       <FinanceSummaryCards
         finances={finances}
         todayCashbox={todayCashbox}
         counts={{
-          cop: counts.cop,
-          usd: counts.usd,
           all: allMerchants.length,
         }}
       />
 
-      {/* Quick Access Badges for Deudores & Abonos */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-        <button
-          onClick={() => handleGoToSection('debtors')}
-          className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 flex items-center justify-between text-left hover:border-rose-400 transition-colors cursor-pointer"
-        >
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-rose-600 animate-pulse" />
-              <span className="font-extrabold text-rose-700 dark:text-rose-400 uppercase tracking-wider text-[11px]">
-                Sección Deudores ({counts.unpaid})
-              </span>
-            </div>
-            <p className="text-slate-600 dark:text-slate-300 font-semibold mt-1">
-              Patrocinadores que no han pagado la publicidad (Rojo)
-            </p>
-          </div>
-          <ArrowRight className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 ml-2" />
-        </button>
+      {/* Arqueo de Caja colapsable por método de pago */}
+      <PaymentMethodCashbox
+        summary={cashboxByMethod}
+        collapsible
+        defaultExpanded={false}
+      />
 
-        <button
-          onClick={() => handleGoToSection('abonos')}
-          className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 flex items-center justify-between text-left hover:border-amber-400 transition-colors cursor-pointer"
-        >
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
-              <span className="font-extrabold text-amber-700 dark:text-amber-400 uppercase tracking-wider text-[11px]">
-                Sección Abonos ({counts.pending})
-              </span>
-            </div>
-            <p className="text-slate-600 dark:text-slate-300 font-semibold mt-1">
-              Patrocinadores con abonos parciales y saldo pendiente (Amarillo)
-            </p>
-          </div>
-          <ArrowRight className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 ml-2" />
-        </button>
-      </div>
-
-      {/* Filter, Export and Merchants Data Table */}
-      <section className="space-y-4 pt-2">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-indigo-500" />
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">
-              Control de Cobros & Patrocinadores de Cine
-            </h3>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setIsExportOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 text-xs font-bold transition-colors cursor-pointer"
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5" />
-              <span>Exportar Excel</span>
-            </button>
-          </div>
+      {/* Tabla principal de patrocinadores */}
+      <section className="space-y-3 pt-1">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-extrabold text-[#0F172A] dark:text-white tracking-tight">
+            Patrocinios Registrados ({displayMerchants.length})
+          </h3>
         </div>
 
         <TableFilterBar
           activeFilter={filter}
           onSelectFilter={setFilter}
-          currencyFilter={currencyFilter}
-          onSelectCurrencyFilter={setCurrencyFilter}
+          operationalFilter={operationalFilter}
+          onSelectOperationalFilter={setOperationalFilter}
+          operationalCounts={operationalCounts}
           search={search}
           onSearchChange={setSearch}
           sortBy={sortBy}
           onSortChange={setSortBy}
           counts={counts}
-          onOpenAddTicket={onOpenAddTicket}
           onExportExcel={() => setIsExportOpen(true)}
         />
 
         <MerchantsDataTable
           merchants={displayMerchants}
           loading={loading}
+          campaignName={stats?.campaignName}
           onSelectMerchant={onSelectMerchant}
           onOpenAbono={onOpenAbono}
           onMarkAsPaid={onMarkAsPaid}
@@ -264,8 +224,8 @@ export const DashboardOverviewPage: React.FC<Props> = (props) => {
         onClose={() => setIsExportOpen(false)}
         merchants={allMerchants}
         stats={stats}
-        title="Exportar Control General a Excel"
-        defaultFileName="reporte-general-patrocinios-cine"
+        title="Exportar Control de Patrocinios"
+        defaultFileName="reporte-patrocinios"
       />
     </div>
   );
