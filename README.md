@@ -30,3 +30,20 @@ If you are developing a production application, we recommend enabling type-aware
 ```
 
 See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+
+Comandos exactos:
+
+Regenerar par de llaves (solo si necesitas un par nuevo; requiere recompilar el .exe):
+bash
+node scripts/license-cli.mjs init --force
+Compilar e empaquetar los .exe de Windows (instalador NSIS + portable en release/):
+bash
+npm run dist:win
+Emitir clave TRIAL (por días o por fecha exacta):
+bash
+node scripts/license-cli.mjs trial --device PAT-XXXX-XXXX-XXXX --days 7 --client "Nombre Cliente"
+o con fecha exacta:
+node scripts/license-cli.mjs trial --device PAT-XXXX-XXXX-XXXX --expires 2026-12-31 --client "Nombre Cliente"
+Emitir clave FULL (cuando el cliente realice el pago; el cliente puede ingresarla desde el banner Trial sin reinstalar ni perder datos):
+bash
+node scripts/license-cli.mjs full --device PAT-XXXX-XXXX-XXXX --client "Nombre Cliente"
